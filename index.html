@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0E14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>FRIENDS HUB — ملتقى الأصدقاء</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Supabase JS v2 (Public Client SDK) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+  <!-- QR Code Generator & Camera QR Scanner -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+</head>
+<body>
+  <div id="app-root" class="app-root">
+    <!-- Loading Splash -->
+    <div id="splash-screen" class="screen splash-screen active">
+      <div class="splash-card">
+        <img src="assets/icon-512.png" alt="FRIENDS HUB" class="splash-logo" />
+        <h1 class="brand-title">FRIENDS HUB</h1>
+        <p class="brand-ar">ملتقى الأصدقاء</p>
+        <p class="brand-tagline">CONNECT. CHAT. SHARE.</p>
+        <div class="spinner"></div>
+        <p id="splash-status" class="muted small">جاري تهيئة الاتصال السحابي...</p>
+      </div>
+    </div>
+
+    <!-- Supabase Connection Setup Screen (if secrets were not injected at build time) -->
+    <div id="setup-screen" class="screen">
+      <div class="auth-container">
+        <div class="auth-header">
+          <img src="assets/icon-512.png" alt="FRIENDS HUB" class="brand-logo-sm" />
+          <h1>إعداد قاعدة البيانات السحابية</h1>
+          <p class="muted">اربط التطبيق بمشروع Supabase الخاص بك لتشغيل الحسابات والمجموعات والمحادثات الفورية.</p>
+        </div>
+        <form id="setup-form" class="card form-stack">
+          <div class="field">
+            <label for="setup-url">رابط مشروع Supabase (Project URL)</label>
+            <input id="setup-url" type="url" dir="ltr" placeholder="https://xxxxxxxx.supabase.co" required />
+          </div>
+          <div class="field">
+            <label for="setup-anon">المفتاح العام (Anon Public Key)</label>
+            <textarea id="setup-anon" rows="3" dir="ltr" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required></textarea>
+            <small class="hint">استخدم المفتاح العام (anon public) فقط. لا تدخل service_role أبداً.</small>
+          </div>
+          <div id="setup-error" class="alert error hidden"></div>
+          <button type="submit" class="btn primary full" id="setup-submit-btn">حفظ واختبار الاتصال</button>
+        </form>
+        <div class="card info-card small">
+          <strong>هل لم تنشئ قاعدة البيانات بعد؟</strong>
+          <p class="muted">راجع ملف <code>SUPABASE-SETUP.md</code> أو <code>README-APK.txt</code> لتشغيل ملفات SQL الأربعة (001 إلى 004) في Supabase SQL Editor خلال دقيقتين.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth Screen (Welcome / Login / Sign Up / Reset Password) -->
+    <div id="auth-screen" class="screen">
+      <div class="auth-container">
+        <div class="auth-header">
+          <img src="assets/icon-512.png" alt="FRIENDS HUB" class="brand-logo-sm" />
+          <h1 class="brand-title">FRIENDS HUB</h1>
+          <p class="brand-ar">ملتقى الأصدقاء</p>
+          <p class="brand-tagline">CONNECT. CHAT. SHARE.</p>
+        </div>
+
+        <div class="segmented-tabs">
+          <button type="button" class="seg-btn active" data-auth-tab="login">تسجيل الدخول</button>
+          <button type="button" class="seg-btn" data-auth-tab="signup">إنشاء حساب</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="card form-stack">
+          <div class="field">
+            <label for="login-identifier">البريد الإلكتروني أو اسم المستخدم</label>
+            <input id="login-identifier" type="text" autocomplete="username" placeholder="example@mail.com أو username" required />
+          </div>
+          <div class="field">
+            <label for="login-password">كلمة المرور</label>
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+          </div>
+          <div class="row-between">
+            <label class="checkbox-label">
+              <input id="login-remember" type="checkbox" checked />
+              <span>تذكر تسجيل الدخول</span>
+            </label>
+            <button type="button" class="link-btn" id="open-forgot-btn">نسيت كلمة المرور؟</button>
+          </div>
+          <div id="login-error" class="alert error hidden"></div>
+          <button type="submit" class="btn primary full" id="login-submit-btn">تسجيل الدخول</button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signup-form" class="card form-stack hidden">
+          <div class="avatar-picker-row">
+            <label class="avatar-upload-circle" for="signup-avatar">
+              <img id="signup-avatar-preview" class="hidden" alt="preview" />
+              <span id="signup-avatar-placeholder">📷</span>
+            </label>
+            <div>
+              <div class="fw-600">صورة شخصية (اختيارية)</div>
+              <div class="muted small">اضغط على الدائرة لاختيار صورة من الهاتف</div>
+              <input id="signup-avatar" type="file" accept="image/*" class="hidden" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="signup-fullname">الاسم الكامل</label>
+            <input id="signup-fullname" type="text" placeholder="مثال: أحمد محمد" minlength="2" maxlength="80" required />
+          </div>
+          <div class="field">
+            <label for="signup-username">اسم المستخدم (Username)</label>
+            <input id="signup-username" type="text" dir="ltr" placeholder="ahmed_99" pattern="[a-zA-Z0-9_\.]{3,30}" required />
+            <small id="username-check-msg" class="hint">أحرف إنجليزية وأرقام و (_) فقط — 3 إلى 30 حرفاً</small>
+          </div>
+          <div class="field">
+            <label for="signup-email">البريد الإلكتروني</label>
+            <input id="signup-email" type="email" dir="ltr" placeholder="name@example.com" required />
+          </div>
+          <div class="field">
+            <label for="signup-password">كلمة المرور</label>
+            <input id="signup-password" type="password" minlength="8" placeholder="8 أحرف على الأقل" required />
+          </div>
+          <div class="field">
+            <label for="signup-confirm">تأكيد كلمة المرور</label>
+            <input id="signup-confirm" type="password" minlength="8" placeholder="أعد كتابة كلمة المرور" required />
+          </div>
+          <div id="signup-error" class="alert error hidden"></div>
+          <div id="signup-success" class="alert success hidden"></div>
+          <button type="submit" class="btn primary full" id="signup-submit-btn">إنشاء الحساب</button>
+        </form>
+
+        <div class="auth-footer">
+          <div class="auth-legal-links">
+            <button type="button" class="link-btn small" id="auth-privacy-btn">سياسة الخصوصية</button>
+            <span class="muted small">•</span>
+            <button type="button" class="link-btn small" id="auth-terms-btn">شروط الاستخدام</button>
+            <span class="muted small">•</span>
+            <button type="button" class="link-btn small" id="auth-about-btn">حول التطبيق</button>
+            <span class="muted small">•</span>
+            <button type="button" class="link-btn small" id="auth-support-btn">الدعم</button>
+          </div>
+          <button type="button" class="link-btn muted small" id="auth-change-server-btn">⚙️ إعدادات خادم Supabase</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Authenticated Shell -->
+    <div id="main-screen" class="screen">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <img src="assets/icon-512.png" alt="FH" class="topbar-logo" />
+          <div>
+            <div class="topbar-title">FRIENDS HUB</div>
+            <div id="topbar-subtitle" class="topbar-sub">ملتقى الأصدقاء</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="quick-qr-btn" title="مسح QR">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h3v2h-3zM19 14h2v3h-2z"/></svg>
+          </button>
+          <button type="button" class="avatar-btn" id="topbar-avatar-btn" title="الملف الشخصي"></button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- HOME TAB -->
+        <section id="tab-home" class="tab-panel active">
+          <div class="welcome-banner card">
+            <div>
+              <p class="muted small">مرحباً بعودتك</p>
+              <h2 id="home-welcome-name">...</h2>
+              <p class="small muted">CONNECT. CHAT. SHARE.</p>
+            </div>
+            <span id="connection-pill" class="pill online">متصل بالسحابة</span>
+          </div>
+
+          <div class="quick-actions-grid">
+            <button type="button" class="quick-card primary-glow" id="home-create-group-btn">
+              <span class="q-icon">➕</span>
+              <span class="q-label">إنشاء مجموعة</span>
+            </button>
+            <button type="button" class="quick-card purple-glow" id="home-scan-qr-btn">
+              <span class="q-icon">📷</span>
+              <span class="q-label">انضمام عبر QR</span>
+            </button>
+            <button type="button" class="quick-card" id="home-join-code-btn">
+              <span class="q-icon">🔑</span>
+              <span class="q-label">انضمام برمز</span>
+            </button>
+          </div>
+
+          <div class="section-header">
+            <h3>مجموعاتي</h3>
+            <button type="button" class="link-btn small" data-go-tab="groups">عرض الكل</button>
+          </div>
+          <div id="home-groups-strip" class="horizontal-strip"></div>
+
+          <div class="section-header">
+            <h3>المحادثات الأخيرة</h3>
+            <button type="button" class="link-btn small" id="refresh-home-btn">تحديث</button>
+          </div>
+          <div id="home-conversations-list" class="list-stack"></div>
+        </section>
+
+        <!-- GROUPS TAB -->
+        <section id="tab-groups" class="tab-panel">
+          <div class="panel-actions-bar">
+            <button type="button" class="btn primary" id="groups-create-btn">➕ إنشاء مجموعة</button>
+            <button type="button" class="btn secondary" id="groups-qr-btn">📷 QR</button>
+            <button type="button" class="btn secondary" id="groups-code-btn">🔑 برمز</button>
+          </div>
+          <div id="groups-list" class="list-stack"></div>
+        </section>
+
+        <!-- FRIENDS TAB -->
+        <section id="tab-friends" class="tab-panel">
+          <div class="search-box card">
+            <input id="friend-search-input" type="search" placeholder="ابحث باسم المستخدم (username)..." />
+            <button type="button" class="btn primary sm" id="friend-search-btn">بحث</button>
+          </div>
+          <div id="friend-search-results" class="list-stack hidden"></div>
+
+          <div class="segmented-tabs small-tabs">
+            <button type="button" class="seg-btn active" data-friends-sub="accepted">الأصدقاء</button>
+            <button type="button" class="seg-btn" data-friends-sub="requests">الطلبات <span id="requests-badge" class="mini-badge hidden">0</span></button>
+            <button type="button" class="seg-btn" data-friends-sub="blocked">المحظورون</button>
+          </div>
+          <div id="friends-list-container" class="list-stack"></div>
+        </section>
+
+        <!-- NOTIFICATIONS TAB -->
+        <section id="tab-notifications" class="tab-panel">
+          <div class="row-between mb-12">
+            <h3>الإشعارات</h3>
+            <button type="button" class="btn secondary sm" id="mark-all-notifs-btn">تحديد الكل كمقروء</button>
+          </div>
+          <div id="fcm-status-banner" class="card info-card small mb-12"></div>
+          <div id="notifications-list" class="list-stack"></div>
+        </section>
+
+        <!-- PROFILE / ACCOUNT TAB -->
+        <section id="tab-profile" class="tab-panel">
+          <div id="profile-header-card" class="card profile-hero"></div>
+          <div class="card menu-list">
+            <button type="button" class="menu-item" id="btn-edit-profile">✏️ تعديل الملف الشخصي والصورة</button>
+            <button type="button" class="menu-item" id="btn-privacy-settings">🔒 إعدادات الخصوصية والإشعارات والوسائط</button>
+            <button type="button" class="menu-item" id="btn-webrtc-settings">📞 إعدادات المكالمات (STUN / TURN)</button>
+            <button type="button" class="menu-item" id="btn-db-diagnostics">🩺 فحص الاتصال بقاعدة البيانات السحابية</button>
+            <button type="button" class="menu-item" id="btn-change-password">🔑 تغيير كلمة المرور</button>
+            <button type="button" class="menu-item" id="btn-supabase-config">☁️ إعدادات خادم Supabase</button>
+            <button type="button" class="menu-item danger-text" id="btn-logout">🚪 تسجيل الخروج</button>
+            <button type="button" class="menu-item danger-text" id="btn-delete-account">🗑️ حذف الحساب نهائياً</button>
+          </div>
+          <div class="section-header">
+            <h3>حول التطبيق والخصوصية</h3>
+          </div>
+          <div class="card menu-list">
+            <button type="button" class="menu-item" id="btn-about-app">ℹ️ حول التطبيق ومعلومات النسخة</button>
+            <button type="button" class="menu-item" id="btn-privacy-policy">🛡️ سياسة الخصوصية (Privacy Policy)</button>
+            <button type="button" class="menu-item" id="btn-terms-use">📜 شروط الاستخدام وقواعد المجتمع</button>
+            <button type="button" class="menu-item" id="btn-support-center">📞 مركز التواصل والدعم (واتساب / بريد)</button>
+            <button type="button" class="menu-item" id="btn-help-support">❓ المساعدة والأسئلة الشائعة</button>
+            <button type="button" class="menu-item" id="btn-share-app">📤 مشاركة تطبيق FRIENDS HUB مع الأصدقاء</button>
+          </div>
+          <div class="section-header">
+            <h3>المجموعات المنضم إليها</h3>
+          </div>
+          <div id="profile-groups-list" class="list-stack"></div>
+          <div class="version-footer">FRIENDS HUB v1.2.0 • ملتقى الأصدقاء • CONNECT. CHAT. SHARE.</div>
+        </section>
+      </main>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav">
+        <button type="button" class="nav-btn active" data-tab="home">
+          <span class="nav-ic">🏠</span>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="groups">
+          <span class="nav-ic">👥</span>
+          <span>المجموعات</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="friends">
+          <span class="nav-ic">🤝</span>
+          <span>الأصدقاء</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="notifications">
+          <span class="nav-ic">🔔</span>
+          <span>الإشعارات</span>
+          <span id="nav-notif-badge" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="profile">
+          <span class="nav-ic">👤</span>
+          <span>الحساب</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- REAL-TIME CHAT OVERLAY SCREEN -->
+    <div id="chat-screen" class="screen chat-screen">
+      <header class="chat-header">
+        <button type="button" class="icon-btn" id="chat-back-btn" aria-label="رجوع">➜</button>
+        <div class="chat-header-info" id="chat-header-info-btn">
+          <div id="chat-avatar" class="avatar sm"></div>
+          <div class="chat-meta">
+            <div id="chat-title" class="chat-title">...</div>
+            <div id="chat-subtitle" class="chat-subtitle muted">...</div>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button type="button" class="icon-btn" id="chat-search-toggle-btn" title="بحث">🔍</button>
+          <button type="button" class="icon-btn" id="chat-voice-call-btn" title="مكالمة صوتية">📞</button>
+          <button type="button" class="icon-btn" id="chat-video-call-btn" title="مكالمة فيديو">🎥</button>
+          <button type="button" class="icon-btn" id="chat-menu-btn" title="خيارات">⋮</button>
+        </div>
+      </header>
+
+      <!-- In-chat search bar -->
+      <div id="chat-search-bar" class="chat-subbar hidden">
+        <input id="chat-search-input" type="search" placeholder="ابحث داخل هذه المحادثة..." />
+        <button type="button" class="btn secondary sm" id="chat-search-close">إغلاق</button>
+      </div>
+
+      <!-- Pinned messages bar -->
+      <div id="chat-pinned-bar" class="chat-pinned-bar hidden">
+        <span class="pin-ic">📌</span>
+        <div id="chat-pinned-text" class="truncate"></div>
+        <button type="button" class="link-btn small" id="chat-pinned-jump">عرض</button>
+      </div>
+
+      <!-- Messages container -->
+      <div id="chat-messages" class="chat-messages"></div>
+
+      <!-- Upload progress bar -->
+      <div id="upload-progress-bar" class="upload-bar hidden">
+        <div class="upload-bar-top">
+          <span id="upload-filename" class="truncate small"></span>
+          <div class="row-gap-6">
+            <button type="button" class="btn secondary xs hidden" id="upload-retry-btn">إعادة المحاولة</button>
+            <button type="button" class="btn danger xs" id="upload-cancel-btn">إلغاء</button>
+          </div>
+        </div>
+        <div class="progress-track"><div id="upload-progress-fill" class="progress-fill"></div></div>
+      </div>
+
+      <!-- Reply / Edit context bar -->
+      <div id="composer-context-bar" class="composer-context hidden">
+        <div class="truncate">
+          <strong id="composer-context-label"></strong>
+          <div id="composer-context-text" class="muted small truncate"></div>
+        </div>
+        <button type="button" class="icon-btn sm" id="composer-context-close">✕</button>
+      </div>
+
+      <!-- Voice Recording Bar -->
+      <div id="voice-recorder-bar" class="voice-bar hidden">
+        <div class="voice-rec-left">
+          <span class="rec-dot"></span>
+          <span id="voice-rec-timer" dir="ltr">00:00</span>
+          <span id="voice-rec-status" class="muted small">جاري التسجيل...</span>
+        </div>
+        <audio id="voice-preview-audio" controls class="hidden voice-preview-player"></audio>
+        <div class="row-gap-6">
+          <button type="button" class="btn danger sm" id="voice-cancel-btn">إلغاء</button>
+          <button type="button" class="btn secondary sm" id="voice-stop-btn">معاينة</button>
+          <button type="button" class="btn primary sm" id="voice-send-btn">إرسال</button>
+        </div>
+      </div>
+
+      <!-- Emoji Picker Drawer -->
+      <div id="emoji-drawer" class="emoji-drawer hidden"></div>
+
+      <!-- Chat Composer -->
+      <div id="chat-composer" class="chat-composer">
+        <button type="button" class="icon-btn" id="btn-emoji" title="رموز تعبيرية">😊</button>
+        <button type="button" class="icon-btn" id="btn-attach-media" title="صور وفيديو">🖼️</button>
+        <button type="button" class="icon-btn" id="btn-attach-file" title="ملفات ومستندات">📎</button>
+        <textarea id="chat-input" rows="1" dir="auto" placeholder="اكتب رسالة..."></textarea>
+        <button type="button" class="icon-btn" id="btn-voice-rec" title="رسالة صوتية">🎙️</button>
+        <button type="button" class="send-btn" id="btn-send-msg" title="إرسال">➤</button>
+        <input id="input-media-file" type="file" accept="image/*,video/*" class="hidden" />
+        <input id="input-doc-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt,.csv,audio/*" class="hidden" />
+      </div>
+    </div>
+
+    <!-- WebRTC Call Overlay -->
+    <div id="call-overlay" class="call-overlay hidden">
+      <div class="call-video-stage">
+        <video id="call-remote-video" autoplay playsinline></video>
+        <video id="call-local-video" autoplay playsinline muted class="local-pip"></video>
+        <div class="call-info-overlay">
+          <div id="call-peer-avatar" class="avatar lg"></div>
+          <h2 id="call-peer-name">...</h2>
+          <p id="call-status-text" class="muted">جاري الاتصال...</p>
+          <p id="call-timer" class="call-timer hidden" dir="ltr">00:00</p>
+        </div>
+      </div>
+      <div id="call-incoming-controls" class="call-controls hidden">
+        <button type="button" class="call-btn accept" id="call-accept-btn">📞 قبول</button>
+        <button type="button" class="call-btn reject" id="call-reject-btn">✖ رفض</button>
+      </div>
+      <div id="call-active-controls" class="call-controls hidden">
+        <button type="button" class="call-btn neutral" id="call-mute-btn">🎤</button>
+        <button type="button" class="call-btn neutral" id="call-cam-btn">📷</button>
+        <button type="button" class="call-btn neutral" id="call-switch-cam-btn">🔄</button>
+        <button type="button" class="call-btn reject" id="call-end-btn">📵</button>
+      </div>
+    </div>
+
+    <!-- Reusable Modal Container -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h3 id="modal-title"></h3>
+          <button type="button" class="icon-btn sm" id="modal-close-btn">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Toast Notifications Stack -->
+    <div id="toast-container" class="toast-container"></div>
+  </div>
+
+  <!-- Application Modules (Loaded in strict dependency order; no npm build required) -->
+  <script src="js/env-config.js" defer></script>
+  <script src="js/sounds.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/supabaseClient.js" defer></script>
+  <script src="js/native.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/groups.js" defer></script>
+  <script src="js/qrJoin.js" defer></script>
+  <script src="js/media.js" defer></script>
+  <script src="js/voice.js" defer></script>
+  <script src="js/calls.js" defer></script>
+  <script src="js/chat.js" defer></script>
+  <script src="js/friends.js" defer></script>
+  <script src="js/notifications.js" defer></script>
+  <script src="js/legal.js" defer></script>
+  <script src="js/profile.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

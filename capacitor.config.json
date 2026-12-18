@@ -1,0 +1,12 @@
+{
+  "appId": "com.friendshub.app",
+  "appName": "FRIENDS HUB",
+  "webDir": "www",
+  "backgroundColor": "#000814",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
